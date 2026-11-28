@@ -58,10 +58,10 @@ footer{color:var(--dim);font-size:12.5px;margin-top:56px}
 <body>
 <div class="top"><b>SUBSTRATUM</b><span>mod loader + lua sdk · apotheosis engine</span></div>
 <div class="wrap">
-<p class="lede">Non-destructive mod loader, unified modding API, in-game manager (<code>modview</code>)
-and cross-platform builder. One API on every platform — a mod written on Windows runs
-unmodified on Linux, macOS and Android. Ships only original code and minimal unified
-diffs, <b>NONE</b> of game assets.</p>
+<p class="lede">Non-destructive mod loader, unified modding API, in-game manager called (<code>modview</code>)
+and cross-platform builder. API on every platform — a mod written for it runs
+unmodified on Windows, Linux, macOS and Android. Ships only original code and minimal unified
+diffs, NONE of game assets.</p>
 
 <div class="warn"><b>Zero Copyrighted Game Assets:</b> This repository contains only original loader/SDK code and minimal unified diff patches. You must own a legitimate copy of <b>Apotheosis Engine</b> on Steam to build and run Substratum.</div>
 
@@ -152,6 +152,7 @@ return M</code></pre>
 
 <h2>Security &amp; Fair-Play Disclaimer</h2>
 <ul>
+<li>There no releases, only source</li>
 <li><b>Unsandboxed Lua Execution:</b> Mods loaded through Substratum run with full LÖVE/Lua privileges (<code>io</code>, <code>os</code>, <code>ffi</code>). Only install mods and overrides from sources you trust.</li>
 <li><b>Steam Competitive Guard:</b> Substratum keeps Steamworks online for Rich Presence and overlay support, while automatically guarding Steam leaderboards, achievements, and global scoreboards whenever any mod, override, or loader shadow is active (local records still save normally).</li>
 </ul>
