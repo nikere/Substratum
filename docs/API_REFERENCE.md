@@ -67,7 +67,7 @@ Accessed via game.mods (e.g. game.mods:onReady(fn)):
 - `addTerminalCommand(def)` — `def`: table
   - `name`: string (**required**) — command word.
   - `help`: `{en=string[, jp=string]}` | nil — help listing text.
-  - `fn`: `function(args, term)` → string|nil — `args`: array of strings (split args); `term`: terminal app. Returned string is printed. **Need `game`? use an upvalue — first param is `args`, not the game.**
+  - `fn`: `function(args, term, rawArgs)` → string|nil — `args`: array of split argument strings; `term`: terminal app; `rawArgs`: unsplit raw trailing argument string (`self._modRawArgs`). Returned string is printed. **Need `game`? Capture it as an upvalue — first param is `args`, not `game`.**
   - `secret`: string | nil — unlock id; typing sets the flag instead of running `fn`.
   - `lore`: `{en=string}` | nil — one-time flavor printed with `secret`.
 - `removeTerminalCommand(name)` / `listTerminalCommands()` — string / → array of strings.
@@ -230,7 +230,7 @@ Accessed via game.mods (e.g. game.mods:onReady(fn)):
 - `Virusinfect()` / `Viruscure()` / `isInfected()` → boolean.
 - `addVirusAd(ad)` → integer index — `ad`: `{name=string|nil, title, body, button}`; each of title/body/button: string | `{en=…[, jp=…]}`. Survives ad reloads.
 - `removeVirusAd(nameOrIndex)` — string name | integer index → boolean.
-- `spawnVirusPopup([adIndex])` — `adIndex`: **integer 1..#ads** | nil (random) → window|nil.
+- `spawnVirusPopup([adOrIndex])` — `adOrIndex`: **integer 1..#ads** | inline ad table `{title, body[, button]}` (strings or `{en=…[, jp=…]}`; temporarily appended to `VirusAds.list`, spawned with `app.advert` overridden on that popup instance, and immediately removed from the list) | `nil` (random) → window|nil.
 - `setGhostCount(count)` → integer applied — `count`: **integer 0..4** (clamped to ghost pool; vanilla max 4). Sets a *floor*; single global value, last caller wins.
 - `getGhosts()` → array of ghost records.
 
