@@ -140,7 +140,7 @@ Accessed via game.mods (e.g. game.mods:onReady(fn)):
 - `setFlag(flag[, val])` (`val` default `true`) / `getFlag(flag)` → boolean.
 - `addSentience(amount)` → number new value (also triggers game.unlocks:update(0)). `getSentience()` → number.
 - `addResource(pool, amount)` / `getResource(pool)` → number.
-- `listResources()` → sorted array of active resource pool keys (`"dust"`, `"substratum"`, `"shards"`
+- `listResource()` → sorted array of active resource pool keys (`"dust"`, `"substratum"`, `"shards"`
 - `getBalance(path)` / `setBalance(path, value)` — dot path into `src.data.balance` (e.g. `"boot.duration"`).
 
 ## 9. UI injection
