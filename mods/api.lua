@@ -630,16 +630,20 @@ local function ensureToysPatched()
       local osName = love.system.getOS()
       if osName == "Linux" then
         local escaped = target:gsub('"', '\\"')
-        return os.execute('xdg-open "' .. escaped .. '" >/dev/null 2>&1 &') == 0
+        os.execute('mkdir -p "' .. escaped .. '" >/dev/null 2>&1')
+        local res = os.execute('env -u LD_LIBRARY_PATH -u LD_PRELOAD xdg-open "' .. escaped .. '" >/dev/null 2>&1 &')
+        return res == true or res == 0
       elseif osName == "OS X" then
         local escaped = target:gsub('"', '\\"')
-        return os.execute('open "' .. escaped .. '" >/dev/null 2>&1 &') == 0
+        local res = os.execute('open "' .. escaped .. '" >/dev/null 2>&1 &')
+        return res == true or res == 0
       end
 
       local path = target:gsub("\\", "/"):gsub(" ", "%%20")
       local url = "file://" .. (path:sub(1, 1) == "/" and "" or "/") .. path
       return love.system.openURL(url)
     end,
+
 
 
     get = function(self, name)
