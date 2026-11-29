@@ -1173,6 +1173,11 @@ markMinigameFound = function(self, id) if game.meta then game.meta:markMinigame(
     getResource = function(self, pool)
       return game.resources and (game.resources:get(pool) or 0) or 0
     end,
+    
+    listResource = function(self)
+      return game.resources and game.resources:keys() or {}
+    end,
+
 
     fireLog = function(self, key)
       if game.logbook then game.logbook:fire(key) end
