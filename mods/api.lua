@@ -625,6 +625,8 @@ local function ensureToysPatched()
           love.filesystem.createDirectory(norm)
           target = saveDir:gsub("\\", "/") .. "/" .. norm:gsub("^/+", "")
         end
+      else
+        love.filesystem.createDirectory("")
       end
 
       local osName = love.system.getOS()
@@ -643,6 +645,7 @@ local function ensureToysPatched()
       local url = "file://" .. (path:sub(1, 1) == "/" and "" or "/") .. path
       return love.system.openURL(url)
     end,
+
 
 
 
