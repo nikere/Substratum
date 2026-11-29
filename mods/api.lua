@@ -615,11 +615,32 @@ local function ensureToysPatched()
     overrides = loaderState.overrides,
     onReady = function(self, fn) onReady(fn) end,
 
-    openFolder = function()
-      local path = saveDir:gsub("\\", "/"):gsub(" ", "%%20")
+    openFolder = function(self, dir)
+      local target = saveDir
+      if type(dir) == "string" and dir ~= "" then
+        local norm = dir:gsub("\\", "/")
+        if norm:match("^/") or norm:match("^%a:/") then
+          target = norm
+        else
+          love.filesystem.createDirectory(norm)
+          target = saveDir:gsub("\\", "/") .. "/" .. norm:gsub("^/+", "")
+        end
+      end
+
+      local osName = love.system.getOS()
+      if osName == "Linux" then
+        local escaped = target:gsub('"', '\\"')
+        return os.execute('xdg-open "' .. escaped .. '" >/dev/null 2>&1 &') == 0
+      elseif osName == "OS X" then
+        local escaped = target:gsub('"', '\\"')
+        return os.execute('open "' .. escaped .. '" >/dev/null 2>&1 &') == 0
+      end
+
+      local path = target:gsub("\\", "/"):gsub(" ", "%%20")
       local url = "file://" .. (path:sub(1, 1) == "/" and "" or "/") .. path
       return love.system.openURL(url)
     end,
+
 
     get = function(self, name)
       for _, m in ipairs(loaderState.loaded) do
