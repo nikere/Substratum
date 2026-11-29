@@ -46,6 +46,61 @@ if not ok_wo then WallpaperOverlay = nil end
   local trailPatched = false
   local toysPatched = false
   local scenesPatched = false
+  local activePicker = nil
+  local function pollFolderPicker()
+    if not activePicker then return end
+    local msg = activePicker.channel:pop()
+    if msg ~= nil then
+      local cb = activePicker.callback
+      activePicker = nil
+      if cb then cb(msg ~= "" and msg or nil) end
+    end
+  end
+
+  local function pickFolderAsync(title, callback)
+    if activePicker then return false end
+
+    local osName = love.system and love.system.getOS()
+    local safeTitle = tostring(title or "Select Folder"):gsub('"', '\\"')
+    local cmd
+
+    if osName == "Linux" then
+      cmd = string.format(
+        'env -u LD_LIBRARY_PATH -u LD_PRELOAD sh -c \'zenity --file-selection --directory --title="%s" 2>/dev/null || kdialog --getexistingdirectory ~ "%s" 2>/dev/null\'',
+        safeTitle, safeTitle
+      )
+    elseif osName == "OS X" then
+      cmd = string.format(
+        'osascript -e \'POSIX path of (choose folder with prompt "%s")\' 2>/dev/null',
+        safeTitle
+      )
+    elseif osName == "Windows" then
+      cmd = string.format(
+        [[powershell -NoProfile -STA -Command "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.FolderBrowserDialog; $f.Description = '%s'; if ($f.ShowDialog() -eq 'OK') { $f.SelectedPath }"]],
+        safeTitle:gsub("'", "''")
+      )
+    else
+      if callback then callback(nil) end
+      return false
+    end
+
+    local threadCode = [[
+      local cmd, chan = ...
+      local h = io.popen(cmd)
+      local out = ""
+      if h then
+        out = h:read("*a"):gsub("[\r\n]+$", "")
+        h:close()
+      end
+      chan:push(out)
+    ]]
+
+    local chan = love.thread.newChannel()
+    local thread = love.thread.newThread(threadCode)
+    activePicker = { thread = thread, channel = chan, callback = callback }
+    thread:start(cmd, chan)
+    return true
+  end
   do
     local seen = {}
     local guardedMeta, guardedSteam, guardedBoard = false, false, false
@@ -258,7 +313,17 @@ local function ensureScenesPatched()
   end
 end
 
-
+function OptionsPanel:chooseMusicFolder()
+  local title = self.game.strings:line("opt.musicPick")
+  pickFolderAsync(title, function(path)
+    if path then
+      OptionsPanel.applyMusicFolder(self.game, path)
+    elseif not (love.system and love.system.getOS() == "Windows") then
+      OptionsPanel.folderNote = { id = "opt.musicDrop", t = love.timer.getTime() }
+    end
+  end)
+end
+  
 local function ensureLogoPatched()
   if logoPatched then return end
   logoPatched = true
@@ -614,7 +679,9 @@ local function ensureToysPatched()
     loaded = loaderState.loaded,
     overrides = loaderState.overrides,
     onReady = function(self, fn) onReady(fn) end,
-
+    pickFolder = function(self, title, callback)
+      return pickFolderAsync(title, callback)
+    end,
     openFolder = function(self, dir)
       local target = saveDir
       if type(dir) == "string" and dir ~= "" then
