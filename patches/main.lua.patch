@@ -21,12 +21,14 @@ diff --git a/main.lua b/main.lua
  local Game = require("src.game")
  local UIScale = require("src.ui.uiscale")
  local game
-@@ -100,6 +102,9 @@ function love.load(args)
+@@ -116,6 +118,9 @@ function love.load(args)
+   game.storeAlt = storeAlt
  
  
-   game.noScale = smoke or shots or gallery or store or demoShots or clips or shorts or trailer
+   game.noScale = smoke or shots or gallery or langShots or store or demoShots or clips or shorts or trailer
 +  print("[SUBSTRATUM] BEFORE game:load() and lets play fair")
 +  ModLoader.loadMods(game)
    game:load()
    if clips then
      game.clipIndex = clipIndex
+     
