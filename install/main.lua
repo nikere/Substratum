@@ -528,16 +528,16 @@ function love.load(arg)
         return
     end
     local stamp = love.filesystem.read("substratum.stamp")
-    if stamp and autoStart ~= false and
-        not (arg and table.concat(arg, " "):find("--gui", 1, true)) then
+    if stamp and not (arg and table.concat(arg, " "):find("--gui", 1, true)) then
         local mode = stamp:match("^(%S+)")
         if mode == "native" and P then
-            local nativeBin = P.game .. "/out/Substratum/Substratum"
             if HOST == "wine" then
+                local nativeWin = toWin(P.game) .. "\\out\\Substratum\\Substratum"
                 os.execute(string.format(
-                               'start /unix /bin/bash -c "nohup $(winepath -u \\"$1\\") >/dev/null 2>&1 &" _ %s',
-                               cmdq(nativeBin)))
+                    'start /unix /bin/bash -c "nohup $(winepath -u \\"$1\\") >/dev/null 2>&1 &" _ %s',
+                    cmdq(nativeWin)))
             else
+                local nativeBin = P.game .. "/out/Substratum/Substratum"
                 os.execute("nohup " .. shq(nativeBin) .. " >/dev/null 2>&1 &")
             end
             love.event.quit()
