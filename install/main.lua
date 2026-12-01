@@ -530,21 +530,21 @@ function love.load(arg)
     local stamp = love.filesystem.read("substratum.stamp")
     if stamp and not (arg and table.concat(arg, " "):find("--gui", 1, true)) then
         local mode = stamp:match("^(%S+)")
-                if mode == "native" and P then
+        if mode == "native" and P then
             local sh = join(P.save, "launch_native.sh")
+            local log = join(P.save, "launch.log")
             local sf = io.open(sh, "wb")
             if sf then
                 sf:write(table.concat({
                     "#!/usr/bin/env bash",
+                    "exec > " .. bashPath(log) .. " 2>&1",
                     "GAME_DIR=" .. bashPath(P.game),
                     'BIN="$GAME_DIR/out/Substratum/Substratum"',
+                    'echo "Launching: $BIN"',
                     'chmod +x "$BIN"',
-                    'if command -v setsid >/dev/null 2>&1; then',
-                    '  setsid -f "$BIN" </dev/null >/dev/null 2>&1',
-                    'else',
-                    '  nohup "$BIN" </dev/null >/dev/null 2>&1 &',
-                    'fi',
-                    'sleep 0.2',
+                    'cd "$GAME_DIR/out/Substratum" || cd "$GAME_DIR"',
+                    'setsid -f "$BIN" </dev/null >/dev/null 2>&1 || nohup "$BIN" </dev/null >/dev/null 2>&1 &',
+                    'sleep 0.3',
                     'rm -f "$0"'
                 }, "\n") .. "\n")
                 sf:close()
