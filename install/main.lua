@@ -530,15 +530,25 @@ function love.load(arg)
     local stamp = love.filesystem.read("substratum.stamp")
     if stamp and not (arg and table.concat(arg, " "):find("--gui", 1, true)) then
         local mode = stamp:match("^(%S+)")
-        if mode == "native" and P then
-            if HOST == "wine" then
-                local nativeWin = toWin(P.game) .. "\\out\\Substratum\\Substratum"
-                os.execute(string.format(
-                    'start /unix /bin/bash -c "nohup $(winepath -u \\"$1\\") >/dev/null 2>&1 &" _ %s',
-                    cmdq(nativeWin)))
-            else
-                local nativeBin = P.game .. "/out/Substratum/Substratum"
-                os.execute("nohup " .. shq(nativeBin) .. " >/dev/null 2>&1 &")
+                if mode == "native" and P then
+            local sh = join(P.save, "launch_native.sh")
+            local sf = io.open(sh, "wb")
+            if sf then
+                sf:write(table.concat({
+                    "#!/usr/bin/env bash",
+                    "GAME_DIR=" .. bashPath(P.game),
+                    'BIN="$GAME_DIR/out/Substratum/Substratum"',
+                    'chmod +x "$BIN"',
+                    'if command -v setsid >/dev/null 2>&1; then',
+                    '  setsid -f "$BIN" </dev/null >/dev/null 2>&1',
+                    'else',
+                    '  nohup "$BIN" </dev/null >/dev/null 2>&1 &',
+                    'fi',
+                    'sleep 0.2',
+                    'rm -f "$0"'
+                }, "\n") .. "\n")
+                sf:close()
+                os.execute(launchBash(sh))
             end
             love.event.quit()
             return
