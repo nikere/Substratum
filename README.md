@@ -5,7 +5,7 @@
 
 ## Quick Start
 (installers are in test and they're working but may fail)
-tested:Windows,Wine,Linux(may vary)
+tested:Windows,Wine,native Linux
 > **Standalone Builders:** You do not need to download the entire repository, you only need `builder.sh` (Linux / macOS) or `builder.ps1` / `builder.bat` (Windows) placed next to `apotheosisEngine.exe`.
 
 ### Windows (Desktop or Android `.love`)
