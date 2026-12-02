@@ -1378,7 +1378,7 @@ markMinigameFound = function(self, id) if game.meta then game.meta:markMinigame(
       table.insert(customMascots, { id = id, name = name or id, path = path })
       return true
     end,
-    setTitleMascot = function(self, def)
+    setTitleMascot = function(self, def, opts)
       local ownerId = (type(self) == "table" and (self.id or self._folder or self.name)) or "unknown"
       if def == nil or def == false then
         if titleMascot and titleMascot.owner == ownerId then
@@ -1387,11 +1387,18 @@ markMinigameFound = function(self, id) if game.meta then game.meta:markMinigame(
         end
         return false
       end
+      if type(opts) == "table" then
+        if type(def) == "function" then def = { draw = def }
+        elseif type(def) == "string" then def = { image = def } end
+        if type(def) == "table" then
+          for k, v in pairs(opts) do if def[k] == nil then def[k] = v end end
+        end
+      end
       local entry = normalizeMascot(def, ownerId)
       if not entry then return false end
       ensureTitleMascotPatched()
       entry.owner = ownerId
-      titleMascot = entry         
+      titleMascot = entry
       return true
     end,
     setMascot = function(self, path, opts)
