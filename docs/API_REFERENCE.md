@@ -167,7 +167,7 @@ Accessed via game.mods (e.g. game.mods:onReady(fn)):
 - `triggerCrash([skipBoost])` — `skipBoost`: boolean|nil; true = jump straight into the fault sequence.
 - `playBoot([mode])` — `mode`: string|nil (default `"reboot"`; other modes per boot scene).
 - `addBootModule(name)` / `removeBootModule(name)` / `listBootModules()` — string / → array of strings.
-- `setTitleMascot(def)` — replaces the corner mascot on the main title screen (`Title` scene); `def`: `string` image path (auto-fitted to corner slot) | `function(titleScene, t)` custom draw callback | `{ image = string|Image|Canvas[, draw = fn][, x, y, scale, rot] }` | `nil` / `false` (releases ownership and restores vanilla if owned by caller) → `boolean` *(single global slot, last mod will place)*.
+- `setTitleMascot(def)` — replaces the corner mascot on the main title screen (`Title` scene); `def`: `string` image path (auto-fitted to corner slot with default `"overlay"` shader) | `function(titleScene, t)` custom draw callback | `{ image = string|Image|Canvas[, draw = fn][, x, y, scale, rot][, blend = "overlay"|"normal", flip = boolean, alpha = 0..1] }` | `nil` / `false` (releases ownership and restores vanilla if owned by caller) → `boolean` *(single global slot, last mod to claim wins)*.
 - `setGameLogo(path)` — `path`: string image path → `true`; replaces `self.logo` on title/boot/credits/ending and live-swaps current scene.
 - `getSetting(key)` / `setSetting(key, val)` — reads/writes `game.settings[key]` and persists settings.
 - `setNewsEnabled(on)` — `on`: boolean (`false` sets `game.noNews = true`; `true` starts `game.news`) → boolean active state.

@@ -416,8 +416,6 @@ end
         drawCustomStripe(st.stripe, tx, ty + tht - 3, tw, 3, win.focused and 1 or 0.55)
       end
     end
-
-
         local origTaskbarFace = Chrome.taskbarFace
     function Chrome.taskbarFace(x, y, w, h, ...)
       origTaskbarFace(x, y, w, h, ...)
@@ -441,9 +439,15 @@ end
   end
 local function normalizeMascot(def, ownerId)
   if type(def) == "string" then def = { image = def } end
-  if type(def) == "function" then return { draw = def } end
+  if type(def) == "function" then def = { draw = def } end
   if type(def) ~= "table" then return nil end
-  if type(def.draw) == "function" then return { draw = def.draw } end
+  if type(def.draw) == "function" then
+    return {
+      draw = def.draw,
+      blend = def.blend, -- nil/"normal" or "overlay"
+      flip = def.flip == true,
+    }
+  end
   local img = def.image
   if type(img) == "string" then
     local ok, im = pcall(love.graphics.newImage, img)
@@ -455,24 +459,42 @@ local function normalizeMascot(def, ownerId)
   end
   if not img then return nil end
   img:setFilter("linear", "linear")
-  local w, h = img:getWidth(), img:getHeight()
+  local iw, ih = img:getDimensions()
+  local function computeGirl(title)
+    local balance = require("src.data.balance")
+    local w, h = love.graphics.getDimensions()
+    local demo = title.game and title.game.demo
+    local d = demo and balance.demo.titleCorner or balance.titleCorner
+    local slotW = title:sideWidth()
+    local cx = (w + 280) / 2 + balance.titleLayout.columnGap + slotW / 2
+    local bottom = title:barTop() - d.gap
+    if demo then
+      bottom = bottom - d.buttonH - d.gap
+    end
+    local maxH = math.min(h * d.height, bottom - title:mastheadBottom() - d.gap)
+    local sc = def.scale or math.min(maxH / ih, slotW / iw)
+    local dw, dh = iw * sc, ih * sc
+    local x = def.x or (cx - dw / 2)
+    local y = def.y or (bottom - dh)
+    return {
+      img = img,
+      x = x,
+      y = y,
+      scale = sc,
+      blend = def.blend or "overlay",
+      flip = def.flip == true,
+    }
+  end
+  if not def.rot then
+    return { girl = computeGirl }
+  end
   return {
     draw = function(title, t)
-      local sw, sh = love.graphics.getDimensions()
-      local sc = def.scale
-      local x, y = def.x, def.y
-      if not sc or not x or not y then
-        local slotW = title:sideWidth()
-        local cx = (sw + 280) / 2 + 24 + slotW / 2
-        local bottom = title:barTop() - 16
-        local maxH = math.min(sh * 0.45, bottom - title:mastheadBottom() - 16)
-        sc = sc or math.min(maxH / h, slotW / w)
-        x = x or (cx - (w * sc) / 2)
-        y = y or (bottom - (h * sc))
-      end
-      love.graphics.setColor(1, 1, 1, 1)
-      love.graphics.draw(img, x + (w * sc) / 2, y + (h * sc) / 2,
-        def.rot or 0, sc, sc, w / 2, h / 2)
+      local g = computeGirl(title)
+      local rot = type(def.rot) == "function" and def.rot(t) or (def.rot or 0)
+      love.graphics.setColor(1, 1, 1, def.alpha or 1)
+      love.graphics.draw(img, g.x + (iw * g.scale) / 2, g.y + (ih * g.scale) / 2,
+        rot, g.scale * (g.flip and -1 or 1), g.scale, iw / 2, ih / 2)
     end,
   }
 end
@@ -480,22 +502,60 @@ end
     if titleMascotPatched then return end
     titleMascotPatched = true
     local Title = require("src.scenes.title")
-
+    local fnCanvas = nil
     local origCorner = Title.corner
     function Title:corner(...)
       local dc = origCorner(self, ...)
-      if titleMascot and dc then
-        dc.girl = nil -- hide vanilla corner mascot while custom titleMascot is active
+      if not (titleMascot and dc) then return dc end
+
+      if titleMascot.girl then
+        local g = titleMascot.girl(self)
+        titleMascot._blend = g.blend
+        titleMascot._flip = g.flip
+        dc.girl = g
+      elseif titleMascot.draw and titleMascot.blend == "overlay" then
+        local w, h = love.graphics.getDimensions()
+        if not fnCanvas or fnCanvas:getWidth() ~= w or fnCanvas:getHeight() ~= h then
+          fnCanvas = love.graphics.newCanvas(w, h)
+        end
+        love.graphics.push("all")
+        love.graphics.setCanvas(fnCanvas)
+        love.graphics.clear(0, 0, 0, 0)
+        local ok, err = pcall(titleMascot.draw, self, self.t or 0)
+        love.graphics.pop()
+        if not ok then print("[ModAPI] titleMascot draw error: " .. tostring(err)) end
+        titleMascot._blend = "overlay"
+        titleMascot._flip = titleMascot.flip == true
+        dc.girl = { img = fnCanvas, x = 0, y = 0, scale = 1 }
+      else
+        dc.girl = nil
       end
       return dc
     end
-
+    local origOverlay = Title.mascotOverlay
+    function Title:mascotOverlay(w, h, ...)
+      local ov = origOverlay(self, w, h, ...)
+      if not ov._modCompositePatched then
+        ov._modCompositePatched = true
+        local origComp = ov.composite
+        function ov:composite(img, x, y, sc, backdrop, blend, flip, ...)
+          if titleMascot and (titleMascot.girl or titleMascot.blend == "overlay") then
+            blend = titleMascot._blend or blend
+            if titleMascot._flip ~= nil then flip = titleMascot._flip end
+          end
+          return origComp(self, img, x, y, sc, backdrop, blend, flip, ...)
+        end
+      end
+      return ov
+    end
     local origDraw = Title.draw
     function Title:draw(...)
       origDraw(self, ...)
-      if titleMascot and self.page == "main" and not self.confirm then
+      if titleMascot and titleMascot.draw and titleMascot.blend ~= "overlay"
+         and self.page == "main" and not self.confirm then
+        love.graphics.push("all")
         local ok, err = pcall(titleMascot.draw, self, self.t or 0)
-        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.pop()
         if not ok then
           print("[ModAPI] titleMascot draw error: " .. tostring(err))
         end
