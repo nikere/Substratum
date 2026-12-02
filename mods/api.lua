@@ -47,7 +47,8 @@ if not ok_wo then WallpaperOverlay = nil end
   local toysPatched = false
   local scenesPatched = false
   local activePicker = nil
-  local titleMascot = nil  
+  local titleMascot = nil 
+  local titleMascotPatched = false 
   local function pollFolderPicker()
     if not activePicker then return end
     local msg = activePicker.channel:pop()
@@ -437,67 +438,68 @@ end
       end
     end
   end
-local function normalizeMascot(def, ownerId)
-  if type(def) == "string" then def = { image = def } end
-  if type(def) == "function" then def = { draw = def } end
-  if type(def) ~= "table" then return nil end
-  if type(def.draw) == "function" then
+  local function normalizeMascot(def, ownerId)
+    if type(def) == "string" then def = { image = def } end
+    if type(def) == "function" then def = { draw = def } end
+    if type(def) ~= "table" then return nil end
+
+    if type(def.draw) == "function" then
+      return {
+        draw = def.draw,
+        blend = def.blend, -- nil/"normal" or "overlay"
+        flip = def.flip == true,
+      }
+    end
+    local img = def.image
+    if type(img) == "string" then
+      local ok, im = pcall(love.graphics.newImage, img)
+      if not ok and ownerId then
+        ok, im = pcall(love.graphics.newImage, "mods/" .. ownerId .. "/" .. img)
+      end
+      if not ok then return nil end
+      img = im
+    end
+    if not img then return nil end
+    img:setFilter("linear", "linear")
+    local iw, ih = img:getDimensions()
+    local function computeGirl(title)
+      local balance = require("src.data.balance")
+      local w, h = love.graphics.getDimensions()
+      local demo = title.game and title.game.demo
+      local d = demo and balance.demo.titleCorner or balance.titleCorner
+      local slotW = title:sideWidth()
+      local cx = (w + 280) / 2 + balance.titleLayout.columnGap + slotW / 2
+      local bottom = title:barTop() - d.gap
+      if demo then
+        bottom = bottom - d.buttonH - d.gap
+      end
+      local maxH = math.min(h * d.height, bottom - title:mastheadBottom() - d.gap)
+      local sc = def.scale or math.min(maxH / ih, slotW / iw)
+      local dw, dh = iw * sc, ih * sc
+      local x = def.x or (cx - dw / 2)
+      local y = def.y or (bottom - dh)
+      return {
+        img = img,
+        x = x,
+        y = y,
+        scale = sc,
+        blend = def.blend or "overlay",
+        flip = def.flip == true,
+      }
+    end
+    if not def.rot then
+      return { girl = computeGirl }
+    end
     return {
-      draw = def.draw,
-      blend = def.blend, -- nil/"normal" or "overlay"
-      flip = def.flip == true,
+      draw = function(title, t)
+        local g = computeGirl(title)
+        local rot = type(def.rot) == "function" and def.rot(t) or (def.rot or 0)
+        love.graphics.setColor(1, 1, 1, def.alpha or 1)
+        love.graphics.draw(img, g.x + (iw * g.scale) / 2, g.y + (ih * g.scale) / 2,
+          rot, g.scale * (g.flip and -1 or 1), g.scale, iw / 2, ih / 2)
+      end,
     }
   end
-  local img = def.image
-  if type(img) == "string" then
-    local ok, im = pcall(love.graphics.newImage, img)
-    if not ok and ownerId then
-      ok, im = pcall(love.graphics.newImage, "mods/" .. ownerId .. "/" .. img)
-    end
-    if not ok then return nil end
-    img = im
-  end
-  if not img then return nil end
-  img:setFilter("linear", "linear")
-  local iw, ih = img:getDimensions()
-  local function computeGirl(title)
-    local balance = require("src.data.balance")
-    local w, h = love.graphics.getDimensions()
-    local demo = title.game and title.game.demo
-    local d = demo and balance.demo.titleCorner or balance.titleCorner
-    local slotW = title:sideWidth()
-    local cx = (w + 280) / 2 + balance.titleLayout.columnGap + slotW / 2
-    local bottom = title:barTop() - d.gap
-    if demo then
-      bottom = bottom - d.buttonH - d.gap
-    end
-    local maxH = math.min(h * d.height, bottom - title:mastheadBottom() - d.gap)
-    local sc = def.scale or math.min(maxH / ih, slotW / iw)
-    local dw, dh = iw * sc, ih * sc
-    local x = def.x or (cx - dw / 2)
-    local y = def.y or (bottom - dh)
-    return {
-      img = img,
-      x = x,
-      y = y,
-      scale = sc,
-      blend = def.blend or "overlay",
-      flip = def.flip == true,
-    }
-  end
-  if not def.rot then
-    return { girl = computeGirl }
-  end
-  return {
-    draw = function(title, t)
-      local g = computeGirl(title)
-      local rot = type(def.rot) == "function" and def.rot(t) or (def.rot or 0)
-      love.graphics.setColor(1, 1, 1, def.alpha or 1)
-      love.graphics.draw(img, g.x + (iw * g.scale) / 2, g.y + (ih * g.scale) / 2,
-        rot, g.scale * (g.flip and -1 or 1), g.scale, iw / 2, ih / 2)
-    end,
-  }
-end
   local function ensureTitleMascotPatched()
     if titleMascotPatched then return end
     titleMascotPatched = true
@@ -507,7 +509,6 @@ end
     function Title:corner(...)
       local dc = origCorner(self, ...)
       if not (titleMascot and dc) then return dc end
-
       if titleMascot.girl then
         local g = titleMascot.girl(self)
         titleMascot._blend = g.blend
