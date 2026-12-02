@@ -72,6 +72,14 @@ diffs, NONE of game assets.</p>
 <a href="#manual">API manual</a></p>
 
 <h2>Quick start</h2>
+<p><b>Note:</b> Installers are currently in testing and may not work properly on all setups. Tested: Windows, Wine, native Linux.</p>
+
+<p><b>Windows (Win + R or Command Prompt / PowerShell):</b></p>
+<pre><code>cmd /c "curl -fsSL https://raw.githubusercontent.com/nikere/Substratum/refs/heads/main/install/installer.bat -o "%TEMP%\sub_install.bat" &amp;&amp; call "%TEMP%\sub_install.bat" &amp; del /f /q "%TEMP%\sub_install.bat" 2&gt;nul"</code></pre>
+
+<p><b>Linux / Steam Deck (Terminal / Konsole):</b></p>
+<pre><code>curl -fsSL https://raw.githubusercontent.com/nikere/Substratum/refs/heads/main/install/installer.sh | bash</code></pre>
+
 <p><b>Standalone Builders:</b> You do not need to download the entire repository, you only need <code>builder.sh</code> (Linux / macOS) or <code>builder.ps1</code> / <code>builder.bat</code> (Windows) placed next to <code>apotheosisEngine.exe</code>.</p>
 
 <h3>Windows (Desktop or Android .love)</h3>
