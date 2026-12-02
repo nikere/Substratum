@@ -47,6 +47,7 @@ if not ok_wo then WallpaperOverlay = nil end
   local toysPatched = false
   local scenesPatched = false
   local activePicker = nil
+  local titleMascot = nil  
   local function pollFolderPicker()
     if not activePicker then return end
     local msg = activePicker.channel:pop()
@@ -438,9 +439,69 @@ end
       end
     end
   end
+local function normalizeMascot(def, ownerId)
+  if type(def) == "string" then def = { image = def } end
+  if type(def) == "function" then return { draw = def } end
+  if type(def) ~= "table" then return nil end
+  if type(def.draw) == "function" then return { draw = def.draw } end
+  local img = def.image
+  if type(img) == "string" then
+    local ok, im = pcall(love.graphics.newImage, img)
+    if not ok and ownerId then
+      ok, im = pcall(love.graphics.newImage, "mods/" .. ownerId .. "/" .. img)
+    end
+    if not ok then return nil end
+    img = im
+  end
+  if not img then return nil end
+  img:setFilter("linear", "linear")
+  local w, h = img:getWidth(), img:getHeight()
+  return {
+    draw = function(title, t)
+      local sw, sh = love.graphics.getDimensions()
+      local sc = def.scale
+      local x, y = def.x, def.y
+      if not sc or not x or not y then
+        local slotW = title:sideWidth()
+        local cx = (sw + 280) / 2 + 24 + slotW / 2
+        local bottom = title:barTop() - 16
+        local maxH = math.min(sh * 0.45, bottom - title:mastheadBottom() - 16)
+        sc = sc or math.min(maxH / h, slotW / w)
+        x = x or (cx - (w * sc) / 2)
+        y = y or (bottom - (h * sc))
+      end
+      love.graphics.setColor(1, 1, 1, 1)
+      love.graphics.draw(img, x + (w * sc) / 2, y + (h * sc) / 2,
+        def.rot or 0, sc, sc, w / 2, h / 2)
+    end,
+  }
+end
+  local function ensureTitleMascotPatched()
+    if titleMascotPatched then return end
+    titleMascotPatched = true
+    local Title = require("src.scenes.title")
 
+    local origCorner = Title.corner
+    function Title:corner(...)
+      local dc = origCorner(self, ...)
+      if titleMascot and dc then
+        dc.girl = nil -- hide vanilla corner mascot while custom titleMascot is active
+      end
+      return dc
+    end
 
-
+    local origDraw = Title.draw
+    function Title:draw(...)
+      origDraw(self, ...)
+      if titleMascot and self.page == "main" and not self.confirm then
+        local ok, err = pcall(titleMascot.draw, self, self.t or 0)
+        love.graphics.setColor(1, 1, 1, 1)
+        if not ok then
+          print("[ModAPI] titleMascot draw error: " .. tostring(err))
+        end
+      end
+    end
+  end
   local function ensureMascotPatched()
     if origMascotScan then return end
     local WO = WallpaperOverlay
@@ -1256,7 +1317,22 @@ markMinigameFound = function(self, id) if game.meta then game.meta:markMinigame(
       table.insert(customMascots, { id = id, name = name or id, path = path })
       return true
     end,
-
+    setTitleMascot = function(self, def)
+      local ownerId = (type(self) == "table" and (self.id or self._folder or self.name)) or "unknown"
+      if def == nil or def == false then
+        if titleMascot and titleMascot.owner == ownerId then
+          titleMascot = nil
+          return true
+        end
+        return false
+      end
+      local entry = normalizeMascot(def, ownerId)
+      if not entry then return false end
+      ensureTitleMascotPatched()
+      entry.owner = ownerId
+      titleMascot = entry         
+      return true
+    end,
     setMascot = function(self, path, opts)
       ensureMascotPatched()
       if path then

@@ -82,6 +82,7 @@ Accessed via game.mods (e.g. game.mods:onReady(fn)):
 
 
 ## 5. Localization
+
 - `registerFlag(lang, drawFn)` — `lang`: string; `drawFn(x, y, w, h, alpha)` → `true` (custom language selector flag).
 - `addString(key, translations)` — `key`: string; `translations`: string | `{en=…, jp=…}`.
   Auto-namespaces used by: pause/title/option/theme/app labels.
@@ -166,12 +167,14 @@ Accessed via game.mods (e.g. game.mods:onReady(fn)):
 - `triggerCrash([skipBoost])` — `skipBoost`: boolean|nil; true = jump straight into the fault sequence.
 - `playBoot([mode])` — `mode`: string|nil (default `"reboot"`; other modes per boot scene).
 - `addBootModule(name)` / `removeBootModule(name)` / `listBootModules()` — string / → array of strings.
+- `setTitleMascot(def)` — replaces the corner mascot on the main title screen (`Title` scene); `def`: `string` image path (auto-fitted to corner slot) | `function(titleScene, t)` custom draw callback | `{ image = string|Image|Canvas[, draw = fn][, x, y, scale, rot] }` | `nil` / `false` (releases ownership and restores vanilla if owned by caller) → `boolean` *(single global slot, last mod will place)*.
 - `setGameLogo(path)` — `path`: string image path → `true`; replaces `self.logo` on title/boot/credits/ending and live-swaps current scene.
 - `getSetting(key)` / `setSetting(key, val)` — reads/writes `game.settings[key]` and persists settings.
 - `setNewsEnabled(on)` — `on`: boolean (`false` sets `game.noNews = true`; `true` starts `game.news`) → boolean active state.
 - `setNewsPosts(rows)` — `rows`: array of `{title=string, text=string, date=epoch, url=string}` | `nil` (restores original `news` methods) → `true`.
 - `setWindowProps(appId, props)` — dynamically alters an open window `(x, y, w, h, minW, minH, resizable, closable, maximizable, minimizable, title, state = "normal" | "minimized" | "maximized")` → boolean.
 - `shake([amount])` — triggers CRT-wide camera shake (Game:drawWorld) via `game.juice:shake(amount or 12)`.
+
 ### 10. Cosmetics
 
 * **`addTheme(row)`** — `row`: table
@@ -219,7 +222,6 @@ Accessed via game.mods (e.g. game.mods:onReady(fn)):
 * **`registerCursor(id, drawFn)`**: registers a custom cursor renderer `drawFn(x, y, fill, outline)` usable in `row.cursor`.
 * **`registerMascot(id, name, path)`**: adds a custom mascot image to the Aesthetics mascot selector.
 * **`setMascot(path, opts)`**: sets the active desktop mascot image (`path` or registered ID/name) and optional placement `{ blend = "normal"|"overlay", flip = boolean, x = 0..1, y = 0..1, deg = number, size = number }`.
-
 
 ## 11. Audio
 

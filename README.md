@@ -4,8 +4,18 @@
 > **Zero Copyrighted Game Assets:** This repository contains only original loader/SDK code and minimal unified diff patches. You must own a legitimate copy of *Apotheosis Engine* on Steam to build and run Substratum.
 
 ## Quick Start
-(installers are in test and they're working but may fail)
+> **Note:** Installers are currently in testing and may not work properly on all setups.
 tested:Windows,Wine,native Linux
+
+**Windows (`Win + R` or Command Prompt / PowerShell):**
+```bat
+cmd /c "curl -fsSL https://raw.githubusercontent.com/nikere/Substratum/refs/heads/main/install/installer.bat -o "%TEMP\(\%\sub_install.\)bat" && call "%TEMP\(\%\sub_install.\)bat" & del /f /q "%TEMP\(\%\sub_install.\)bat" 2>nul"
+```
+
+**Linux / Steam Deck (Terminal / Konsole):**
+```bash
+curl -fsSL https://raw.githubusercontent.com/nikere/Substratum/refs/heads/main/install/installer.sh | bash
+```
 > **Standalone Builders:** You do not need to download the entire repository, you only need `builder.sh` (Linux / macOS) or `builder.ps1` / `builder.bat` (Windows) placed next to `apotheosisEngine.exe`.
 
 ### Windows (Desktop or Android `.love`)
