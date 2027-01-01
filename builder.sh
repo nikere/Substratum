@@ -8,7 +8,7 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="${GAME_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+SHIM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || pwd)"
 REL_DIR="$SCRIPT_DIR"
 OUT_DIR="$SCRIPT_DIR/out"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/substratum"
