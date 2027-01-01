@@ -4,25 +4,19 @@
 # Usage:
 #   ./builder.sh desktop
 #   ./builder.sh android
-#   ./builder.sh              # (prompts for target)
+#   ./builder.sh                                  # (prompts for target)
+#   GAME_DIR=/path/to/game ./builder.sh android   # game elsewhere; loader stays here
 
 set -euo pipefail
 
-if [[ ${#BASH_SOURCE[@]} -gt 0 && -n "${BASH_SOURCE[0]}" ]]; then
-  SHIM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ ${#BASH_SOURCE[@]} -gt 0 && -n "${BASH_SOURCE[0]:-}" ]]; then
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 else
-  SHIM_DIR="$PWD"
+  SCRIPT_DIR="$PWD"
 fi
-SCRIPT_DIR="${GAME_DIR:-}"
-if [[ -z "$SCRIPT_DIR" ]]; then
-  if [[ ${#BASH_SOURCE[@]} -gt 0 && -n "${BASH_SOURCE[0]:-}" ]]; then
-    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  else
-    SCRIPT_DIR="$PWD"
-  fi
-fi
-REL_DIR="$SCRIPT_DIR"
-OUT_DIR="$SCRIPT_DIR/out"
+REL_DIR="$SCRIPT_DIR"               
+OUT_DIR="$SCRIPT_DIR/out"            
+SEARCH_DIR="${GAME_DIR:-$SCRIPT_DIR}"  
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/substratum"
 REPO="nikere/Substratum"
 BRANCH="main"
@@ -69,20 +63,33 @@ trap cleanup EXIT
 if [[ ! -f "$REL_DIR/mods/init.lua" ]] || [[ ! -f "$REL_DIR/patches/main.lua.patch" ]] || [[ "$UPDATE" == "1" ]]; then
     say "Fetching loader + patches from GitHub ($REPO)..."
     curl -fL -A "Substratum-Builder/1.0" "$REPO_ZIP" -o "$WORK/repo.zip"
-    unzip -q "$WORK/repo.zip" -d "$WORK/repo"
-    REL_DIR="$(find "$WORK/repo" -maxdepth 1 -mindepth 1 -type d | head -1)"
-    [[ -n "$REL_DIR" ]] || die "Repo archive contained no folders."
+    unzip -qo "$WORK/repo.zip" -d "$WORK/repo"
+    picked=""
+    for d in "$WORK/repo"/*/; do
+        [[ -f "$d/mods/init.lua" ]] && { picked="${d%/}"; break; }
+    done
+    if [[ -z "$picked" ]]; then
+        for d in "$WORK/repo"/*/; do
+            [[ -d "$d" ]] && { picked="${d%/}"; break; }
+        done
+    fi
+    [[ -n "$picked" ]] || die "Repo archive contained no folders."
+    REL_DIR="$picked"
     say "Loader fetched: $(basename "$REL_DIR")"
 fi
 
 SRC=""
-for c in "$SCRIPT_DIR/apotheosisEngine.exe" "$SCRIPT_DIR"/*.love "$SCRIPT_DIR/main.lua"; do
-    if [[ -e "$c" ]]; then
-        if [[ "$c" == */main.lua ]]; then SRC="$(dirname "$c")"; else SRC="$c"; fi
-        break
-    fi
-done
-[[ -n "$SRC" ]] || die "No apotheosisEngine.exe / .love / main.lua found next to this script."
+if [[ -f "$SEARCH_DIR" ]]; then
+    SRC="$SEARCH_DIR"
+else
+    for c in "$SEARCH_DIR/apotheosisEngine.exe" "$SEARCH_DIR"/*.love "$SEARCH_DIR/main.lua"; do
+        if [[ -e "$c" ]]; then
+            if [[ "$c" == */main.lua ]]; then SRC="$(dirname "$c")"; else SRC="$c"; fi
+            break
+        fi
+    done
+fi
+[[ -n "$SRC" ]] || die "No apotheosisEngine.exe / .love / main.lua found in $SEARCH_DIR."
 say "Game source: $SRC"
 
 if [[ -d "$SRC" ]]; then
@@ -104,9 +111,16 @@ else
     die "Unknown source type: $SRC"
 fi
 chmod -R u+w "$GAME"
+
+if [[ -d "$SRC" && "$(cd "$SRC" && pwd)" == "$SCRIPT_DIR" ]]; then
+    rm -rf "$GAME/out" "$GAME/patches" "$GAME/androidlua"
+    rm -f "$GAME/builder.sh" "$GAME/builder.ps1" "$GAME/builder.bat"
+fi
 say "Game tree extracted."
 say "Normalizing line endings (CRLF -> LF)..."
-find "$GAME" -type f -name "*.lua" -exec sed -i 's/\r$//' {} + 2>/dev/null || true
+while IFS= read -r -d '' f; do
+    tr -d '\r' < "$f" > "$f.lf" && mv -f "$f.lf" "$f"
+done < <(find "$GAME" -type f -name '*.lua' -print0)
 
 apply_patch() {
     local p="$1"
@@ -130,7 +144,7 @@ apply_patch() {
             flush()
             if (outfile != "") close(outfile)
             file_num++
-            outfile = dir "/part_" file_num ".patch"
+            outfile = dir sprintf("/part_%03d.patch", file_num)
             print $0 > outfile
             next
         }
@@ -138,7 +152,7 @@ apply_patch() {
             flush()
             if (outfile == "") {
                 file_num++
-                outfile = dir "/part_" file_num ".patch"
+                outfile = dir sprintf("/part_%03d.patch", file_num)
             }
             print $0 > outfile
             next
@@ -172,15 +186,21 @@ apply_patch() {
         END { flush(); if (outfile != "") close(outfile) }
     '
     local applied=0
+    local pflags=(-p1 --batch --no-backup-if-mismatch -d "$GAME")
     for part in "$split_dir"/*.patch; do
         [[ -f "$part" ]] || continue
-        if ! patch -p1 --forward --batch -d "$GAME" < "$part" >/dev/null 2>&1; then
-            if patch -p1 --reverse --check -d "$GAME" < "$part" >/dev/null 2>&1; then
-                : # already applied
-            elif ! patch -p1 --forward --batch --ignore-whitespace -d "$GAME" < "$part" >/dev/null 2>&1; then
-                patch -p1 --forward --batch -d "$GAME" < "$part" || true
-                die "Patch failed on chunk: $(basename "$part") in $(basename "$p")."
-            fi
+        # dry-run first: a failed attempt must never touch the tree
+        if patch "${pflags[@]}" --forward --dry-run < "$part" >/dev/null 2>&1; then
+            patch "${pflags[@]}" --forward < "$part" >/dev/null 2>&1 \
+                || die "Patch write failed: $(basename "$part") in $(basename "$p")."
+        elif patch "${pflags[@]}" --reverse --check < "$part" >/dev/null 2>&1; then
+            : # already applied
+        elif patch "${pflags[@]}" --forward --ignore-whitespace --dry-run < "$part" >/dev/null 2>&1; then
+            patch "${pflags[@]}" --forward --ignore-whitespace < "$part" >/dev/null 2>&1 \
+                || die "Patch write failed: $(basename "$part") in $(basename "$p")."
+        else
+            patch "${pflags[@]}" --forward --dry-run < "$part" || true
+            die "Patch failed on chunk: $(basename "$part") in $(basename "$p")."
         fi
         applied=1
     done
@@ -215,13 +235,18 @@ local noop = setmetatable({}, { __index = function() return function() return fa
 return noop
 EOF
     say "luasteam stub written."
+else
+    rm -f "$GAME/mods/android.lua"
 fi
+
+find "$GAME" \( -name '*.orig' -o -name '*.rej' -o -name '*.lf' \) -delete
 
 LOVE_OUT="$WORK/patched.love"
 (cd "$GAME" && zip -q -r -X "$LOVE_OUT" .)
 
 LISTING="$(unzip -l "$LOVE_OUT")"
 grep -q 'mods/init.lua' <<< "$LISTING" || die "Verify failed: mods/init.lua missing"
+grep -q 'mods/api.lua'  <<< "$LISTING" || die "Verify failed: mods/api.lua missing"
 unzip -p "$LOVE_OUT" main.lua | grep -F '[SUBSTRATUM]' >/dev/null || die "Verify failed: main.lua lacks [SUBSTRATUM]"
 if [[ "$TARGET" == "android" ]]; then
     grep -q 'luasteam.lua' <<< "$LISTING" || die "Verify failed: luasteam stub missing"
@@ -239,8 +264,17 @@ if [[ "$TARGET" == "android" ]]; then
         ANDROID_ZIP="$CACHE/love-android.zip"
         curl -fL -A "Substratum-Builder/1.0" "https://github.com/love2d/love-android/archive/refs/tags/11.5.zip" -o "$ANDROID_ZIP"
         mkdir -p "$CACHE/android-src"
-        unzip -q "$ANDROID_ZIP" -d "$CACHE/android-src"
-        ANDROID_SRC="$(find "$CACHE/android-src" -maxdepth 1 -mindepth 1 -type d | head -1)"
+        unzip -qo "$ANDROID_ZIP" -d "$CACHE/android-src"
+        picked=""
+        for d in "$CACHE/android-src"/*/; do
+            [[ -d "$d/app/src/main" ]] && { picked="${d%/}"; break; }
+        done
+        if [[ -z "$picked" ]]; then
+            for d in "$CACHE/android-src"/*/; do
+                [[ -d "$d" ]] && { picked="${d%/}"; break; }
+            done
+        fi
+        ANDROID_SRC="$picked"
     fi
 
     if [[ -n "$ANDROID_SRC" ]]; then
@@ -262,7 +296,7 @@ else
         LOVE_URL="https://github.com/love2d/love/releases/download/11.5/love-11.5-macos.zip"
         LOVE_DL="$CACHE/love-11.5-macos.zip"
         [[ -f "$LOVE_DL" ]] || curl -fL -A "Substratum-Builder/1.0" "$LOVE_URL" -o "$LOVE_DL"
-        unzip -q "$LOVE_DL" -d "$WORK/macos"
+        unzip -qo "$LOVE_DL" -d "$WORK/macos"
         mv "$WORK/macos/love.app" "$DEST/Substratum.app"
         cp "$LOVE_OUT" "$DEST/Substratum.app/Contents/Resources/Substratum.love"
         xattr -cr "$DEST/Substratum.app" 2>/dev/null || true
