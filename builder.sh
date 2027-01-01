@@ -8,7 +8,11 @@
 
 set -euo pipefail
 
-SHIM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || pwd)"
+if [[ ${#BASH_SOURCE[@]} -gt 0 && -n "${BASH_SOURCE[0]}" ]]; then
+  SHIM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+else
+  SHIM_DIR="$PWD"
+fi
 REL_DIR="$SCRIPT_DIR"
 OUT_DIR="$SCRIPT_DIR/out"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/substratum"
