@@ -13,6 +13,14 @@ if [[ ${#BASH_SOURCE[@]} -gt 0 && -n "${BASH_SOURCE[0]}" ]]; then
 else
   SHIM_DIR="$PWD"
 fi
+SCRIPT_DIR="${GAME_DIR:-}"
+if [[ -z "$SCRIPT_DIR" ]]; then
+  if [[ ${#BASH_SOURCE[@]} -gt 0 && -n "${BASH_SOURCE[0]:-}" ]]; then
+    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  else
+    SCRIPT_DIR="$PWD"
+  fi
+fi
 REL_DIR="$SCRIPT_DIR"
 OUT_DIR="$SCRIPT_DIR/out"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/substratum"
