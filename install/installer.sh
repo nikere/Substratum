@@ -2,7 +2,11 @@
 set -euo pipefail
 
 APPID="4665590"
-SHIM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ ${#BASH_SOURCE[@]} -gt 0 && -n "${BASH_SOURCE[0]}" ]]; then
+  SHIM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+else
+  SHIM_DIR="$PWD"
+fi
 FILE="https://raw.githubusercontent.com/nikere/Substratum/refs/heads/main/install/main.lua"
 COMPAT_REL="steamapps/compatdata/$APPID/pfx/drive_c/users/steamuser/AppData/Roaming/apot01"
 NO_STEAM=0
